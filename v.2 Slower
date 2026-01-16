@@ -1,0 +1,149 @@
+/*
+ * ROBOT CAR CODE - Sensor Shield V5.0
+ * Hardware:
+ * - Servo: Pin 11
+ * - Ultrasonic Sensor: Trig Pin 9, Echo Pin 10
+ * - Motors (L298N): Pins 3, 4, 5, 6
+ */
+
+#include <Servo.h> 
+
+// --- Pins ---
+// Αριστερό Μοτέρ
+const int in1 = 3;  // PWM Pin (Ελέγχει ταχύτητα μπροστά)
+const int in2 = 4;  // Απλό Pin (Όχι ταχύτητα)
+
+// Δεξί Μοτέρ
+const int in3 = 5;  // PWM Pin
+const int in4 = 6;  // PWM Pin
+
+// Αισθητήρες
+const int trigPin = 9;
+const int echoPin = 10;
+const int servoPin = 11;
+
+// --- ΡΥΘΜΙΣΕΙΣ ΤΑΧΥΤΗΤΑΣ ---
+// Βάλε έναν αριθμό από 0 (σταματημένο) μέχρι 255 (τέρμα γκάζι).
+const int motorSpeed = 140; 
+
+// Χρόνος Στροφής (Μικρότερος χρόνος = μικρότερη γωνία στροφής)
+const int turnTime = 450; 
+
+const int safeDistance = 35;
+
+Servo myServo;
+long duration;
+int distance;
+
+void setup() {
+  pinMode(in1, OUTPUT);
+  pinMode(in2, OUTPUT);
+  pinMode(in3, OUTPUT);
+  pinMode(in4, OUTPUT);
+  
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+
+  myServo.attach(servoPin);
+  myServo.write(90);
+
+  Serial.begin(9600);
+  delay(2000); 
+}
+
+void loop() {
+  distance = getDistance();
+
+  if (distance <= safeDistance) {
+    // Εμπόδιο!
+    stopCar();
+    delay(200);
+    
+    // Γρήγορη Όπισθεν (Λόγω του Pin 4)
+    moveBackward();
+    delay(350); 
+    stopCar();
+    
+    // Κοίταγμα
+    int distRight = scanDirection(10);
+    int distLeft = scanDirection(170);
+    
+    myServo.write(90);
+    delay(300);
+    
+    // Στροφή
+    if (distRight > distLeft) {
+      turnRight();
+      delay(turnTime);
+    } else {
+      turnLeft();
+      delay(turnTime);
+    }
+    stopCar();
+    
+  } else {
+    // Κίνηση Μπροστά (Αργά)
+    moveForward();
+  }
+  delay(50);
+}
+
+// --- Συναρτήσεις Κίνησης (Με Ταχύτητα) ---
+
+void moveForward() {
+  // Χρησιμοποιούμε analogWrite για ρύθμιση ταχύτητας
+  analogWrite(in1, motorSpeed); 
+  digitalWrite(in2, LOW);
+  
+  analogWrite(in3, motorSpeed); 
+  digitalWrite(in4, LOW);
+}
+
+void moveBackward() {
+  // Η όπισθεν αναγκαστικά φουλ ταχύτητα για να πηγαίνει ίσια
+  digitalWrite(in1, LOW); 
+  digitalWrite(in2, HIGH); // Το Pin 4 δεν δέχεται analogWrite
+  
+  digitalWrite(in3, LOW); 
+  digitalWrite(in4, HIGH); // Βάζουμε και το άλλο full για να μην στρίβει
+}
+
+void turnRight() {
+  // Στροφή Pivot (Το ένα σταματάει, το άλλο γυρνάει αργά)
+  // Αριστερός Μπροστά - Δεξιός ΣΤΟΠ
+  analogWrite(in1, motorSpeed);
+  digitalWrite(in2, LOW);
+  
+  digitalWrite(in3, LOW);
+  digitalWrite(in4, LOW);
+}
+
+void turnLeft() {
+  // Στροφή Pivot
+  // Αριστερός ΣΤΟΠ - Δεξιός Μπροστά
+  digitalWrite(in1, LOW);
+  digitalWrite(in2, LOW);
+  
+  analogWrite(in3, motorSpeed);
+  digitalWrite(in4, LOW);
+}
+
+void stopCar() {
+  digitalWrite(in1, LOW); digitalWrite(in2, LOW);
+  digitalWrite(in3, LOW); digitalWrite(in4, LOW);
+}
+
+// --- Βοηθητικές ---
+int getDistance() {
+  digitalWrite(trigPin, LOW); delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH); delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+  duration = pulseIn(echoPin, HIGH);
+  return duration * 0.034 / 2;
+}
+
+int scanDirection(int angle) {
+  myServo.write(angle);
+  delay(400); 
+  return getDistance();
+}
