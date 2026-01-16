@@ -1,0 +1,134 @@
+/*
+ * ROBOT CAR CODE - Sensor Shield V5.0
+ * Hardware:
+ * - Servo: Pin 11
+ * - Ultrasonic Sensor: Trig Pin 9, Echo Pin 10
+ * - Motors (L298N): Pins 3, 4, 5, 6
+ */
+
+#include <Servo.h> 
+
+// --- 1. Ορισμός Pins ---
+
+// Μοτέρ (Συνδεδεμένα στα S3, S4, S5, S6 του Shield)
+const int in1 = 3;  // L298N IN1
+const int in2 = 4;  // L298N IN2
+const int in3 = 5;  // L298N IN3
+const int in4 = 6;  // L298N IN4
+
+// Αισθητήρας Υπερήχων (Συνδεδεμένος στα 9S, 10S)
+const int trigPin = 9;  // Trig
+const int echoPin = 10; // Echo
+
+// Servo (Συνδεδεμένο στο 11)
+const int servoPin = 11; 
+
+// --- 2. Ρυθμίσεις ---
+const int safeDistance = 30; // Απόσταση ασφαλείας (cm)
+const int turnTime = 600;    // Χρόνος στροφής (ms) - πόσο γρήγορα στρίβει
+
+Servo myServo;
+long duration;
+int distance;
+
+void setup() {
+  // Ορισμός Pins Μοτέρ
+  pinMode(in1, OUTPUT);
+  pinMode(in2, OUTPUT);
+  pinMode(in3, OUTPUT);
+  pinMode(in4, OUTPUT);
+
+  // Ορισμός Pins Αισθητήρα
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+
+  // Αρχικοποίηση Servo
+  myServo.attach(servoPin);
+  myServo.write(90); // Κοιτάμε μπροστά (90 μοίρες)
+
+  Serial.begin(9600);
+  delay(2000); // Περιμένουμε 2 δευτερόλεπτα πριν ξεκινήσει το ρομπότ
+}
+
+void loop() {
+  // 1. Μέτρηση Απόστασης
+  distance = getDistance();
+  Serial.print("Distance: ");
+  Serial.println(distance);
+
+  // 2. Λογική Αποφυγής Εμποδίων
+  if (distance <= safeDistance) {
+    // ΕΜΠΟΔΙΟ!
+    stopCar();
+    delay(300);
+    
+    moveBackward();
+    delay(400);
+    stopCar();
+    
+    // Σάρωση Δεξιά
+    myServo.write(10); 
+    delay(500);
+    int distRight = getDistance();
+    
+    // Σάρωση Αριστερά
+    myServo.write(170); 
+    delay(500);
+    int distLeft = getDistance();
+    
+    // Επιστροφή στο κέντρο
+    myServo.write(90); 
+    delay(500);
+    
+    // Απόφαση Στροφής
+    if (distRight > distLeft) {
+      turnRight(); // Στρίψε δεξιά αν έχει περισσότερο χώρο
+      delay(turnTime);
+    } else {
+      turnLeft(); // Στρίψε αριστερά
+      delay(turnTime);
+    }
+    stopCar(); // Σταμάτα λίγο πριν συνεχίσεις ευθεία
+    
+  } else {
+    // ΚΑΝΕΝΑ ΕΜΠΟΔΙΟ -> Μπροστά
+    moveForward();
+  }
+}
+
+// --- Βοηθητικές Συναρτήσεις ---
+
+int getDistance() {
+  digitalWrite(trigPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+  duration = pulseIn(echoPin, HIGH);
+  return duration * 0.034 / 2;
+}
+
+void moveForward() {
+  digitalWrite(in1, HIGH); digitalWrite(in2, LOW);
+  digitalWrite(in3, HIGH); digitalWrite(in4, LOW);
+}
+
+void moveBackward() {
+  digitalWrite(in1, LOW); digitalWrite(in2, HIGH);
+  digitalWrite(in3, LOW); digitalWrite(in4, HIGH);
+}
+
+void turnRight() {
+  digitalWrite(in1, HIGH); digitalWrite(in2, LOW);
+  digitalWrite(in3, LOW); digitalWrite(in4, HIGH);
+}
+
+void turnLeft() {
+  digitalWrite(in1, LOW); digitalWrite(in2, HIGH);
+  digitalWrite(in3, HIGH); digitalWrite(in4, LOW);
+}
+
+void stopCar() {
+  digitalWrite(in1, LOW); digitalWrite(in2, LOW);
+  digitalWrite(in3, LOW); digitalWrite(in4, LOW);
+}
